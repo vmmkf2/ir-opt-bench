@@ -155,3 +155,24 @@ flatten/restore machinery was removed along with `build.sh`) — it
 links straight from a copy of `tests/lightos/repro`, so editing the
 repo's `response.txt` takes effect on the next run (the reference
 stamp's sha256 guard rebuilds the control automatically).
+
+## tools/dump_pass
+
+An LLVM pass plugin (moved out of souper) that dumps, per function, the
+IR at a PassBuilder extension point — typically the Peephole EP the
+link-time matcher runs at, i.e. each function's state after the FPM
+prefix passes (SROA/EarlyCSE/InstCombine/...) and before the matcher.
+One content-addressed `.ll` file per distinct function state, directly
+runnable with souper; a whole-module dump cannot represent this view.
+
+```bash
+cmake -S tools/dump_pass -B build-dump-pass -G Ninja \
+      -DDUMP_PASS_EXTENSION_POINT=Peephole \
+      -DDUMP_PASS_DIR=/tmp/dump-pass-ir          # both options REQUIRED; LLVM from llvm-config on PATH
+cmake --build build-dump-pass                   # -> build-dump-pass/libdumpPass-Peephole.so
+```
+
+Output directory: `DUMP_PASS_DIR` env var, falling back to the baked
+`-DDUMP_PASS_DIR=...` default. Must be built against the SAME LLVM the
+loading tool (ld.lld/opt) uses. See `tools/dump_pass/AGENTS.md` for
+extension points, output format and limitations.
